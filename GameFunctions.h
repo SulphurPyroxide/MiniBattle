@@ -1,4 +1,3 @@
-
 #ifndef GAMEOFCHANCE_GAMEFUNCTIONS_H
 #define GAMEOFCHANCE_GAMEFUNCTIONS_H
 #include <random>
@@ -15,8 +14,8 @@ enum class difficulty {
     hard
 };
 
-inline int p_TurnsLeft = 1;
-inline int e_TurnsLeft = 0;
+inline int player_TurnsLeft = 1;
+inline int enemy_TurnsLeft = 0;
 inline std::string CurrentTurn;
 
 inline difficulty currentDifficulty;
