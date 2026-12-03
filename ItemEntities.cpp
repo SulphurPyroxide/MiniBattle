@@ -1,49 +1,60 @@
 #include "GameFunctions.h"
 #include "ItemsEntities.h"
+#include <utility>
+#include <vector>
+#include <print>
 
-Player::Player(const float ph, const float pbd, const float pdm, const float pdr) {
-    p_health = ph;
-    pb_damage = pbd;
-    pd_mult = pdm;
-    pd_resist = pdr;
-}
 
-float Player::pDealDamage() const {
+
+float Player::playerAttack() const {
     float CritMult = 1;
-    if (getRand(1,6) == 6) {
+    if (getRand(6,6) == 6) {
         CritMult *= 3;
     }
-    return std::round(static_cast<float>(pb_damage * CritMult) * pd_mult);
+    return std::round(base_damage * CritMult * damage_mult);
 }
 
-Enemy::Enemy(const std::string& en,const float eh, const int ebd, float edm, const bool har) {
-    e_name = en;
-    e_health = eh;
-    eb_damage = ebd;
-    ed_mult = edm;
-    hAttackReady = har;
+Player::Player(const float ph, const float pbd, const float pdm, const float pdr)
+    : health(ph),base_damage(pbd),damage_mult(pdm),damage_resist(pdr)
+    {}
+
+Enemy::Enemy(std::string en,const float eh, const int ebd, const float edm, const bool har)
+    : name(std::move(en)), health(eh),damage_mult(edm),base_damage(ebd),heavy_attack(har)
+{}
+
+float Enemy::enemyAttack() const {
+    return std::round(static_cast<float>(base_damage) * (getDiffModifer() + damage_mult) / (Knave.damage_resist + 1));
 }
 
-float Enemy::eDealDamage() const {
-    return std::round(static_cast<float>(eb_damage) * (getDiffModifer() + ed_mult) / (Knave.pd_resist + 1));
+item::item(std::string in, std::string id, const float v, const int qn, const bool da)
+    : name(std::move(in)), description(std::move(id)), DiffAffect(da), value(v), quantity(qn)
+{}
+
+float item::itemUse() const {
+    ///this is very hacky and the inventory system could be done WAY better but I digress
+    if (this->DiffAffect) {
+        return std::round(this->value / getDiffModifer());
+    }
+    return this->value;
 }
 
-i_healpot::i_healpot(const std::string &in, const std::string &id, const float hv) {
-    i_name = in;
-    i_description = id;
-    h_value = hv;
+///smth about quantity is broken.
+///no clue as to why but someone smarter than me could probably figure it out
+void item::quantityCheck() {
+    this->quantity -= 1;
+    for (auto it = playerInv.begin(); it != playerInv.end(); ++it) {
+        std::println("name: {}\nquantity: {}",it->name,it->quantity);
+        if (it->quantity <= 0) {
+            playerInv.erase(it);
+        }
+    }
 }
 
-float i_healpot::itemUse() {
-    return std::round(healPotion.h_value / getDiffModifer());
-}
-
-i_strpot::i_strpot(const std::string &in, const std::string &id, const float dmgm) {
-    i_name = in;
-    i_description = id;
-    s_bonus = dmgm;
-}
-
-float i_strpot::itemUse(float dmgmult) {
-    return strengthPotion.s_bonus;
+void invPopulate(std::vector<item>& inv,const std::vector<item*>& ipool) {
+    for (item* i : ipool) {
+        i->quantity = getRand(0,3);
+        if (i->quantity > 0) {
+            inv.insert(inv.begin(),*i);
+        }
+    }
 }
