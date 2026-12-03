@@ -1,11 +1,14 @@
 #include <iostream>
 #include <print>
-#include <random>
 #include "GameFunctions.h"
 #include "ItemsEntities.h"
 
 ///the object of the enemy you are battling goes here
 static Enemy opponent = GoblinKing;
+
+///TODO:
+///Finish the item system: implement usage and depletion
+///kill myself
 
 int main() {
     std::string g_difficulty;
@@ -13,102 +16,136 @@ int main() {
     std::cin >> g_difficulty;
 
     currentDifficulty = checkDifficulty(g_difficulty);
-    turnCheck(p_TurnsLeft);
+
+    invPopulate(playerInv,ItemPool);
+    turnCheck(player_TurnsLeft);
 
     ///i feel this is a bit messy right now, will come back to this later.
+    ///main game loop
     while (!(pDeathCheck()) && !(eDeathCheck())) {
-        auto* pAction = new std::string;
-        std::println("Enter an action (attack, run, use item or block)");
-        std::cin >> *pAction;
+        std::string action;
+        std::println("Enter an action (attack, run, item or block)");
+        std::cin >> action;
 
         ///validation check
-        if (*pAction != "attack" && *pAction != "run" && *pAction != "use item" && *pAction != "block") {
+        if (action != "attack" && action != "run" && action != "item" && action != "block") {
             std::println("invalid action\n");
-            delete pAction;
             continue;
         }
 
-        if (*pAction == "attack") {
-            const float dealtDamageP = Knave.pDealDamage();
-            GoblinKing.e_health -= dealtDamageP;
-            std::println("You deal {} damage to {}!\n",dealtDamageP,GoblinKing.e_name);
+        if (action == "attack") {
+            const float dealtDamage = Knave.playerAttack();
+            GoblinKing.health -= dealtDamage;
+            std::println("You deal {} damage to {}!\n",dealtDamage,GoblinKing.name);
 
-            if (dealtDamageP == (Knave.pb_damage * Knave.pd_mult) * 3) {
+            if (dealtDamage == (Knave.base_damage * Knave.damage_mult) * 3) {
                 std::println("Critical strike!\n");
             }
 
-            p_TurnsLeft -= 1;
-            turnCheck(p_TurnsLeft);
+            player_TurnsLeft -= 1;
+            turnCheck(player_TurnsLeft);
         }
 
-        if (*pAction == "run") {
+        if (action == "run") {
             if (runCheck()) {
                 std::println("You escaped");
-                delete pAction;
                 break;
             }
-            p_TurnsLeft -= 1;
+            player_TurnsLeft -= 1;
             std::println("You failed to escape.\n");
-            turnCheck(p_TurnsLeft);
+            turnCheck(player_TurnsLeft);
         }
 
-        if (*pAction == "block") {
-            Knave.pd_resist += 1.5;
-            std::println("You raise your guard...\n");
+        ///make a function that takes a string as a parameter and uses it to choose an item
+        ///somebody save me from this dogshit that i have wrote
+        if (action == "item") {
+            std::println("Which item would you like to use?\n\nItems in inventory:");
+            for (item i : playerInv) {
+                std::println("{}    ({} in inventory)\n\n{}\n",i.name, i.quantity,i.description);
+            }
 
-            p_TurnsLeft = 0;
-            turnCheck(p_TurnsLeft);
+            std::string player_ItemSelect;
+            std::cin >> player_ItemSelect;
+
+            if (player_ItemSelect == "health") {
+                const float HealthGain = healPotion.itemUse();
+                Knave.health += HealthGain;
+                healPotion.quantityCheck();
+
+                std::println("You heal {} health!",HealthGain);
+            }
+
+            if (player_ItemSelect == "strength") {
+                const float MultGain = strengthPotion.itemUse();
+                Knave.damage_mult += MultGain;
+                strengthPotion.quantityCheck();
+
+                std::println("You feel a surge of strength within you!");
+            }
+
+
+            player_TurnsLeft -= 1;
+            turnCheck(player_TurnsLeft);
         }
 
-        delete pAction;
+        if (action == "block") {
+            Knave.damage_resist += 1.5;
+            std::println("You raise your guard and plant your feet firmly in the ground...\n");
+
+            player_TurnsLeft = 0;
+            turnCheck(player_TurnsLeft);
+        }
+
 
 
         ///enemy turn
-        if (CurrentTurn == "Enemy" && !(opponent.hAttackReady)) {
-            int eAction = getRand(3,3);
-            switch (eAction) {
+        if (CurrentTurn == "Enemy" && !(opponent.heavy_attack)) {
+            switch (getRand(1,4)) {
 
                 default : { ///basic attack
-                    std::println("{} takes a swing at you!\n",opponent.e_name);
-                    const float dealtDamageE = opponent.eDealDamage();
+                    std::println("{} takes a swing at you!\n",opponent.name);
+                    const float dealtDamageE = opponent.enemyAttack();
 
-                    Knave.p_health -= dealtDamageE;
+                    Knave.health -= dealtDamageE;
                     std::println("you take {} damage!", dealtDamageE);
                     break;
                 }
 
                 case 3: { ///powerful attack that takes a turn to unleash
-                    std::println("{} prepares for a powerful attack...\n",opponent.e_name);
-                    opponent.ed_mult = 2.00;
-                    opponent.hAttackReady = true;
+                    std::println("{} prepares for a powerful attack...\n",opponent.name);
+                    opponent.damage_mult = 2.00;
+                    opponent.heavy_attack = true;
                     break;
                 }
 
                 case 4: { ///placeholder, debating on a block move or a heal
-                    std::println("{} thinks about its next action...\n",opponent.e_name);
+                    std::println("{} thinks about its next action...\n",opponent.name);
                     break;
                 }
             }
-            e_TurnsLeft -= 1;
-            turnCheck(e_TurnsLeft);
+            enemy_TurnsLeft -= 1;
+            turnCheck(enemy_TurnsLeft);
         }
 
-        if (CurrentTurn == "Enemy" && opponent.hAttackReady) {
-            std::println("{} puts everything they have into one mighty blow!",opponent.e_name);
-            const float hDamageE = opponent.eDealDamage();
+        ///enemy heavy attack
+        if (CurrentTurn == "Enemy" && opponent.heavy_attack) {
+            std::println("{} puts everything they have into one mighty blow!",opponent.name);
+            const float hDamageE = opponent.enemyAttack();
 
-            Knave.p_health -= hDamageE;
+            Knave.health -= hDamageE;
             std::println("you take {} damage!",hDamageE);
 
-            opponent.ed_mult = 0.00;
-            e_TurnsLeft -= 1;
-            turnCheck(e_TurnsLeft);
+            opponent.damage_mult = 0.00;
+            opponent.heavy_attack = false;
+            enemy_TurnsLeft -= 1;
+            turnCheck(enemy_TurnsLeft);
         }
     }
 
+    ///Keep this bit for checking break conditions.
     if (pDeathCheck()) {
         std::println("You have been slain");
     }else if (eDeathCheck()) {
-        std::println("{} has been slain! You are victorious!", GoblinKing.e_name);
+        std::println("{} has been slain! You are victorious!", GoblinKing.name);
     }
 }
