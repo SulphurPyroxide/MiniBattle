@@ -8,7 +8,7 @@
 
 float Player::playerAttack() const {
     float CritMult = 1;
-    if (getRand(6,6) == 6) {
+    if (getRand(1,6) == 6) {
         CritMult *= 3;
     }
     return std::round(base_damage * CritMult * damage_mult);
