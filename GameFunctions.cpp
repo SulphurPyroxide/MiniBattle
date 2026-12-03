@@ -1,7 +1,7 @@
 #include "GameFunctions.h"
-
+#include <iterator>
 #include <print>
-
+#include <vector>
 #include "ItemsEntities.h"
 
 int getRand(const int min, const int max) {
@@ -11,11 +11,11 @@ int getRand(const int min, const int max) {
 }
 
 bool eDeathCheck() {
-    return GoblinKing.e_health <= 0;
+    return GoblinKing.health <= 0;
 }
 
 bool pDeathCheck() {
-    return Knave.p_health <= 0;
+    return Knave.health <= 0;
 }
 
 bool runCheck() {
@@ -24,21 +24,26 @@ bool runCheck() {
 
 ///when checking for the end of enemy turns, just put e_Turnsleft as the parameter
 void turnCheck(const int Tleft) {
+    if (eDeathCheck() && pDeathCheck()) {
+        return;
+    }
+
     if (Tleft <= 0 && CurrentTurn != "Enemy") {
         CurrentTurn = "Enemy";
-        e_TurnsLeft = 1;
+        enemy_TurnsLeft = 1;
 
         std::println("Enemy's turn!");
-        std::println("Enemy health: {}\n", GoblinKing.e_health);
+        std::println("Enemy health: {}\n", GoblinKing.health);
     }else{
         CurrentTurn = "Player";
-        p_TurnsLeft = 1;
-        Knave.pd_resist = 0.00;
+        player_TurnsLeft = 1;
+        Knave.damage_resist = 0.00;
 
         std::println("Your turn!");
-        std::println("Your health: {}\n",Knave.p_health);
+        std::println("Your health: {}\n",Knave.health);
     }
 }
+
 
 float getDiffModifer() {
     switch (currentDifficulty) {
@@ -60,7 +65,6 @@ float getDiffModifer() {
     }
 }
 
-///sets the difficulty of the game
 ///has effects on enemy damage and the healing that you recieve.
 difficulty checkDifficulty(const std::string &diff) {
     if (diff == "easy") {
@@ -75,5 +79,5 @@ difficulty checkDifficulty(const std::string &diff) {
         return difficulty::hard;
     }
 
-    return difficulty::normal; ///return normal by default, should implement validation at some point.
+    return difficulty::normal; ///todo: implement validation at some point.
 }
